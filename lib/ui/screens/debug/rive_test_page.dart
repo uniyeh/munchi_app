@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:rive/rive.dart';
 
-import 'munchi_rive.dart';
+import '../../../character/munchi_rive.dart';
 
 /// 開發用：列出 .riv 的所有 View Model 屬性，逐一測試。
 class RiveTestPage extends StatefulWidget {

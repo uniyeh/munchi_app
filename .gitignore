@@ -25,6 +25,7 @@ ios/Flutter/App.framework
 # 其他金鑰／環境檔
 .env
 .env.*
+!.env.example
 *.keystore
 *.jks
 
@@ -55,3 +56,6 @@ android/app/release/
 *.iws
 *.swp
 .history/
+
+# 截圖用的測試（本機用）
+test_screens/

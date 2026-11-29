@@ -1,0 +1,17 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - ios/**
+    - lib/**/*.g.dart
+    - test_screens/**
+  errors:
+    # Flutter 3.47 起 material.dart 改名 material_ui；為了相容舊版 Flutter 先維持原寫法。
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    prefer_const_constructors: true
+    avoid_print: true
