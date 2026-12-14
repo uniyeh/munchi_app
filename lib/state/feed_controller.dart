@@ -7,6 +7,7 @@ import '../data/device/photo_picker.dart';
 import '../data/repositories/meal_repository.dart';
 import '../domain/models/food_item.dart';
 import '../domain/models/meal.dart';
+import '../domain/rules/day_rules.dart';
 import 'food_item_editor.dart';
 
 /// 記一餐流程的每一步，對應設計稿的每個畫面。
@@ -46,25 +47,50 @@ class FeedController extends ChangeNotifier {
     required String Function() language,
     required Future<void> Function(Meal meal) onMealSaved,
     this.timeout = const Duration(seconds: 20),
+    DateTime? eatenAt,
     DateTime Function()? clock,
   })  : _vlm = vlm,
         _picker = picker,
         _meals = meals,
         _language = language,
         _onMealSaved = onMealSaved,
-        startedAt = (clock ?? DateTime.now)();
+        _clock = clock ?? DateTime.now,
+        startedAt = (clock ?? DateTime.now)() {
+    _eatenAt = _notFuture(eatenAt ?? startedAt);
+  }
 
   final VlmClient _vlm;
   final PhotoPicker _picker;
   final MealRepository _meals;
   final String Function() _language;
   final Future<void> Function(Meal meal) _onMealSaved;
+  final DateTime Function() _clock;
 
   /// 分析超過這個時間就算失敗。
   final Duration timeout;
 
-  /// 這一餐的時間（打開 Feed 的時間）。
+  /// 打開 Feed 的時間。
   final DateTime startedAt;
+
+  late DateTime _eatenAt;
+
+  /// 這一餐的時間：預設是打開 Feed 的時間，結果頁可以改（補記過去的餐）。
+  DateTime get eatenAt => _eatenAt;
+
+  /// 補記：這一餐不是今天吃的。存檔後不觸發小人反應、不改體型，
+  /// 和修改過去的紀錄一樣。
+  bool get isBackfill => DayRules.dayOf(_eatenAt) != DayRules.dayOf(_clock());
+
+  /// 改這一餐的時間；不能晚於現在。
+  void setEatenAt(DateTime t) {
+    _eatenAt = _notFuture(t);
+    notifyListeners();
+  }
+
+  DateTime _notFuture(DateTime t) {
+    final now = _clock();
+    return t.isAfter(now) ? now : t;
+  }
 
   /// 假進度條最多跑到這裡，等 AI 回來才補到 100%。
   static const progressCap = 0.9;
@@ -254,13 +280,13 @@ class FeedController extends ChangeNotifier {
     notifyListeners();
     try {
       final meal = await _meals.add(MealDraft(
-        eatenAt: startedAt,
+        eatenAt: _eatenAt,
         inputType: _inputType,
         items: _items,
         photoBytes: _photo,
         rawText: _text,
       ));
-      await _onMealSaved(meal);
+      if (!isBackfill) await _onMealSaved(meal);
       return meal;
     } finally {
       _saving = false;

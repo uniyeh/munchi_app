@@ -16,8 +16,8 @@ flowchart TB
     STATE["<b>狀態層</b>　lib/state/（ChangeNotifier）<br/>FeedController · CharacterController · JournalController<br/>RecordsController · SettingsController"]
     DATA["<b>資料層</b>　lib/data/<br/>api/ VlmClient 介面（Gemini · Mock）<br/>repositories/ · db/（drift）· device/（相機、照片、CSV）"]
     RIVE["<b>Rive 轉接</b><br/>character/MunchiRive"]
-    DOMAIN["<b>領域層</b>　lib/domain/（純 Dart，無 Flutter）<br/>models：FoodItem · Meal · Portion · HealthLevel<br/>rules：Body · Health · Day · Portion"]
-    EXT[("<b>外部</b><br/>Gemini API · SQLite · 相機／相簿<br/>Documents/photos · character.riv")]
+    DOMAIN["<b>領域層</b>　lib/domain/（純 Dart，無 Flutter）<br/>models：FoodItem · Meal · Portion · HealthLevel · FoodCategory<br/>rules：Body · Health · Throw · Day · Portion"]
+    EXT[("<b>外部</b><br/>Gemini API · SQLite · 相機／相簿<br/>Documents/photos · character.riv · 食物圖")]
     ROOT["<b>組裝根</b>　app.dart<br/>AppDependencies：建立實作並注入"]
 
     ROOT -. 建立 .-> STATE
@@ -52,7 +52,7 @@ flowchart TB
 |---|---|---|---|
 | UI | `lib/ui/` | 照設計稿畫畫面、把手勢轉成 controller 呼叫 | 直接碰資料庫、呼叫 API、寫商業規則 |
 | 狀態 | `lib/state/` | 保存畫面狀態、串接流程、呼叫資料層 | import `package:flutter/material.dart`、處理版面 |
-| 領域 | `lib/domain/` | 資料模型與規則（胖瘦、健康分數、連續天數） | import Flutter、資料庫、http |
+| 領域 | `lib/domain/` | 資料模型與規則（胖瘦、健康分數、丟哪張食物圖、連續天數） | import Flutter、資料庫、http |
 | 資料 | `lib/data/` | 與外部溝通：AI、SQLite、相機、檔案 | 知道畫面長什麼樣 |
 | 組裝 | `lib/app.dart` | 建立所有實作並注入（唯一知道「用哪個實作」的地方） | — |
 
@@ -69,17 +69,19 @@ lib/
 ├── domain/                       # ── 純 Dart，可單獨測試 ──
 │   ├── models/
 │   │   ├── food_item.dart        # FoodItem、Portion(S/M/L)、HealthLevel(+2…−2)
+│   │   ├── food_category.dart    # 食物類別（飯、麵、漢堡…）→ 對應的食物圖
 │   │   └── meal.dart             # Meal、MealDraft、MealInputType、MealSlot
 │   └── rules/
 │       ├── body_rules.dart       # 一餐 → 反應（被砸／便便／普通）＋ 新體型
 │       ├── health_rules.dart     # 熱量加權的健康分數
+│       ├── throw_rules.dart      # 被砸時丟哪張食物圖
 │       ├── day_rules.dart        # 依日期分組、連續天數
 │       └── portion_rules.dart    # 改份量時換算熱量
 ├── data/
 │   ├── api/                      # ── 外部 AI 連接層（可抽換）──
 │   │   ├── vlm_client.dart       # 介面 + 錯誤類型
 │   │   ├── vlm_prompt.dart       # 提示詞、JSON schema、解析（各服務商共用）
-│   │   ├── gemini_vlm_client.dart
+│   │   ├── gemini_vlm_client.dart # 主模型忙線時自動改用備援模型
 │   │   ├── mock_vlm_client.dart  # 沒金鑰時的假資料
 │   │   └── vlm_client_factory.dart
 │   ├── db/
@@ -93,11 +95,11 @@ lib/
 │       ├── photo_storage.dart    # 照片存檔（只存檔名）
 │       └── csv_exporter.dart
 ├── character/
-│   └── munchi_rive.dart          # 載入 .riv、整理 View Model 屬性
+│   └── munchi_rive.dart          # 載入 .riv、整理 View Model 屬性（trigger、image…）、換食物圖
 ├── state/
 │   ├── feed_controller.dart      # 記一餐流程狀態機（每次打開 Feed 新建）
 │   ├── food_item_editor.dart     # 編輯一道食物的表單狀態（Feed 與紀錄共用）
-│   ├── character_controller.dart # 體型階數、反應事件、何時觸發 Rive
+│   ├── character_controller.dart # 體型階數、反應事件、換食物圖、依序觸發 Rive
 │   ├── journal_controller.dart   # 監看所有紀錄，提供今日／每日統計、連續天數
 │   ├── records_controller.dart   # 紀錄頁的月份；修改／刪除已存的食物
 │   └── settings_controller.dart  # 目標、語言、匯出、清除
@@ -109,11 +111,21 @@ lib/
     │   ├── panel_frame.dart      # 遮罩上的大面板
     │   └── confirm_dialog.dart   # 刪除確認框
     └── screens/
-        ├── home/                 # 首頁、小人舞台、反應動畫、彩虹便便
+        ├── home/                 # 首頁、小人舞台、對話泡泡（舊版 .riv 的備用反應動畫）
         ├── feed/                 # 彈出框外框、四個小框、結果、編輯
         ├── records/              # 紀錄頁、折線圖、單日詳情、修改已存的食物
         ├── settings/
         └── debug/rive_test_page.dart   # 長按設定頁版本號打開
+```
+
+```
+assets/
+├── character.riv                 # 小人（Rive）：eat0–2、hit、poop、Image 屬性 food
+├── images/
+│   ├── food/                     # 被砸時丟的 11 張食物圖（256×256 透明 PNG）
+│   │   └── source/               # SVG 原始檔、Rive 用的 placeholder（不打包）
+│   └── icon/                     # App icon 原始檔（不打包）
+└── fonts/                        # Intel One Mono
 ```
 
 ---
@@ -136,7 +148,11 @@ classDiagram
         +schema$
         +parse(raw)$ List~FoodItem~
     }
-    class GeminiVlmClient
+    class GeminiVlmClient {
+        +model
+        +fallbackModels
+        +attemptTimeout
+    }
     class MockVlmClient
     class FutureBackendProxyClient {
         之後上架用
@@ -155,9 +171,10 @@ classDiagram
 
 - **`vlm_prompt.dart`** 放所有服務商共用的部分：
   - 提示詞
-  - JSON schema：`portion` 只能是 S／M／L，`health` 只能是五級之一
+  - JSON schema：`portion` 只能是 S／M／L，`health` 只能是五級之一，`category` 只能是 `FoodCategory` 的代碼之一
   - 解析與錯誤分類
 - **每個實作只負責「怎麼送出、怎麼拿回文字」。** 換服務商時，提示詞和回傳格式不會跟著走樣。
+- **主模型忙線自動備援**：Gemini 回傳 503／500，或 8 秒（`attemptTimeout`）內沒回應，就改用 `GEMINI_FALLBACK_MODEL`（預設 `gemini-flash-lite-latest`）。尖峰時段 flash 系列常回 503，flash-lite 通常 2 秒內回來。兩次都失敗才算 `network` 失敗；總時間仍受 `AppConfig.analyzeTimeout`（20 秒）限制。
 - **錯誤統一成 `VlmFailure`**（`noFood`、`network`、`badResponse`、`auth`），失敗頁依此顯示原因。
 - **`vlm_client_factory.dart`** 依 `VLM_PROVIDER` 挑選實作。沒有金鑰時自動用 `MockVlmClient`，App 照樣能 Demo。
 
@@ -219,10 +236,11 @@ sequenceDiagram
     R-->>F: Meal
     F->>C: onMealLogged(meal)
     C->>C: BodyRules.outcome() → 反應＋新體型，存檔
-    C-->>S: notify（ReactionEvent）
+    C->>Rive: 被砸時：setImageAsset("food", ThrowRules 挑的圖)
+    C-->>S: notify（ReactionEvent）→ 顯示對話泡泡
     UI->>UI: 關閉 Feed 視窗
-    S->>S: 0.3 秒後播反應動畫（被砸／便便／開心）
-    C->>Rive: 撞擊時間點 fire("eat1")
+    C->>Rive: 0.3 秒後 fire("hit") 或 fire("poop")
+    C->>Rive: 反應動畫播完（hit 1.4 秒／poop 1.3 秒）才 fire("eat1")
     R-->>S: 資料庫變動 → JournalController 更新今日熱量
 ```
 
@@ -268,6 +286,12 @@ flowchart LR
 - 從紀錄刪掉一餐的最後一道食物時，整餐（含照片）一起刪掉。
 - 修改過去的紀錄不會改變小人體型；首頁與紀錄頁會因為 `JournalController` 監看資料庫而自動更新。
 
+### 補記過去的餐
+
+- 兩個入口：結果頁點時間（`showMealTimePicker`，一年前到現在），或單日詳情的「補記這一天」（`showFeedFlow(context, eatenAt: 那天中午)`）。
+- `FeedController.eatenAt` 預設是打開 Feed 的時間，不能晚於現在；存檔用這個時間。
+- `isBackfill`：不是今天就算補記。補記存檔後**不呼叫** `onMealSaved`，小人不反應、不改體型，和修改過去的紀錄一致。今天稍早的餐仍算今天。
+
 **假進度條**：
 - 每 120ms 補上「剩餘距離到 90%」的 6%，先快後慢，永遠停在 90% 以下。
 - AI 回來才補到 100%。
@@ -285,15 +309,47 @@ flowchart LR
     HR -->|其他| Munch["munch：不變"]
     Poop & Hit & Munch --> BR["BodyRules<br/>夾在 0…2"]
     BR --> CC["CharacterController<br/>存 body_level"]
-    CC -->|"impactDelay 後"| Rive["Rive trigger<br/>eat0 / eat1 / eat2"]
-    CC -->|ReactionEvent| Stage["CharacterStage<br/>Flutter 反應動畫"]
+    Meal --> TR["ThrowRules<br/>挑最傷身的那道 → 食物圖"]
+    TR -->|"hit 時"| Img["Rive Image 屬性 food"]
+    CC -->|"0.3 秒後"| React["Rive trigger<br/>hit / poop"]
+    React -->|"播完後"| Rive["Rive trigger<br/>eat0 / eat1 / eat2"]
+    CC -->|ReactionEvent| Stage["CharacterStage<br/>對話泡泡"]
 ```
 
-- **規則都在 `domain/rules/`。** 門檻和階數在 `body_rules.dart`，加權方式在 `health_rules.dart`。
+- **規則都在 `domain/rules/`。** 門檻和階數在 `body_rules.dart`，加權方式在 `health_rules.dart`，丟哪張圖在 `throw_rules.dart`。
 - **整餐健康分數**：每道菜的權重是「熱量的 1.5 次方」，高熱量的主食影響比較大。例如滷肉飯 520 kcal 配 80、120 kcal 的小菜，主食約佔 85%。想加重或減輕，改 `HealthRules.kcalWeightExponent`（1 = 與熱量成正比）。
 - **開機時恢復體型**：`CharacterController.load()` 讀回存檔的階數，觸發對應的 `eatN`，讓 Rive 回到上次的體型。
-- **被砸和便便的動作**目前用 Flutter 畫在小人上層（`character_stage.dart`、`rainbow_poop.dart`），因為 `.riv` 裡只有 eat0–eat2。Rive 做好這兩段動畫後，在 `CharacterController.onMealLogged` 觸發對應的 trigger，再把 `_ReactionLayer` 拿掉即可。
-- **動畫時間點**：`CharacterController.startDelay` 和 `impactDelay` 控制何時切換體型。這兩個值必須和 `CharacterStage` 動畫的撞擊點一致，改其中一邊時另一邊要一起改。
+
+### 被砸時丟哪張食物圖
+
+| 食物類別（AI 回傳的 `category`） | 丟的圖 |
+|---|---|
+| `rice` 任何飯類 | 滷肉飯 |
+| `noodles` 任何麵類 | 炸醬麵 |
+| `burger`、`pizza`、`sandwich`、`dumpling`、`egg_crepe` | 漢堡、披薩、三明治、煎餃、蛋餅 |
+| `bubble_tea` 手搖飲、`soda` 含糖汽水 | 珍奶、速食大杯飲料 |
+| `fried_chicken` 炸雞、`dessert` 甜點 | 炸雞腿、草莓蛋糕 |
+| `other` | 用名稱關鍵字猜；猜不到就丟漢堡 |
+
+- **挑哪一道**：整餐裡「健康分數越低、熱量越高」的那道（傷害值 = −健康分數 × 熱量^1.5，與 `HealthRules` 同樣的加權）。
+- **使用者手動新增的食物**沒有 AI 類別，用 `FoodCategory.guess()` 比對名稱關鍵字（例如「鹽酥雞」→ 炸雞）。
+- **健康的一餐不丟食物**，大便畫在 `.riv` 裡，不用換圖。
+
+### Rive 怎麼播
+
+`.riv` 的 View Model（`Munchi`）：
+
+| 屬性 | 類型 | 用途 |
+|---|---|---|
+| `eat0`、`eat1`、`eat2` | Trigger | 體型：最瘦、中等、最胖 |
+| `hit` | Trigger | 被食物砸（食物從右上方飛進來） |
+| `poop` | Trigger | 拉出便便 |
+| `food` | Image | 被砸時丟的食物圖，程式在 `hit` 前換上 |
+
+- **一個播完才播下一個**：`hit`／`poop` 和 `eat0–2` 在同一個 State Machine Layer，反應動畫播放中送 `eat` 會被忽略。所以 `CharacterController.riveReactionLength`（hit 1.4 秒、poop 1.3 秒）要大於等於 Rive 裡反應狀態的長度，在 Rive 改了動畫長度就要跟著改。
+- **換食物圖**：`MunchiRive.setImageAsset()` 把 PNG 解碼成 `RenderImage`，設給 Image 屬性。Rive 只能換點陣圖，所以食物圖要用 PNG，不能用 SVG。
+- **畫面裁切**：`CharacterStage` 用 `_crop`（artboard 裡角色所在的範圍，含手臂與最胖體型）對齊版面，範圍外不裁掉，讓從上方飛進來的食物也看得到。所以 **artboard 背景必須是透明的**。在 Rive 裡移動了角色，要改 `_crop`；角色上下位置微調改 `_charDrop`。
+- **舊版 `.riv` 相容**：沒有 `hit`／`poop` trigger 時，自動改用 Flutter 畫的反應動畫（`_ReactionLayer`、`rainbow_poop.dart`），時間點用 `CharacterController.impactDelay`。
 
 ---
 
@@ -319,6 +375,7 @@ erDiagram
         int ai_health "AI 原判斷"
         bool edited_by_user
         int position
+        text category "食物類別（v2 新增）"
     }
     key_values {
         text key PK "daily_goal_kcal / language / body_level"
@@ -328,6 +385,7 @@ erDiagram
 
 - **總熱量和每日健康程度不存**，每次從 `meal_items` 算，避免資料不同步。
 - **照片只存檔名。** iOS 更新 App 後容器路徑可能改變，存完整路徑會失效。
+- **目前是第 2 版**：v2 在 `meal_items` 加了 `category`。舊資料庫打開時 `onUpgrade` 會自動加欄位，舊資料的類別補成 `other`（`test/migration_test.dart` 驗證過）。
 - **改資料表的步驟**：
   1. 改 `app_database.dart`。
   2. `schemaVersion` +1，在 `migration` 寫升級步驟。
@@ -361,6 +419,7 @@ erDiagram
 | `VLM_PROVIDER` | `gemini` 或 `mock` | `gemini` |
 | `GEMINI_API_KEY` | Google AI Studio 的金鑰；空白時自動改用 mock | 空 |
 | `GEMINI_MODEL` | 模型名稱 | `gemini-3.6-flash` |
+| `GEMINI_FALLBACK_MODEL` | 主模型忙線或太慢時改用的模型；空字串代表不用備援 | `gemini-flash-lite-latest` |
 
 金鑰會編進 App 裡，只適合裝在自己手機 Demo。上架前要改成後端代理，做法見第 3 節「新增一家 AI」。
 
@@ -376,7 +435,9 @@ flutter test
 |---|---|
 | `test/domain_rules_test.dart` | 健康分數加權（1.5 次方）、胖瘦規則、份量換算、連續天數（含跨月）、餐別 |
 | `test/vlm_prompt_test.dart` | AI 回傳解析、去掉 code fence、沒食物、格式錯誤 |
-| `test/gemini_client_test.dart` | Gemini 請求格式（路徑、金鑰標頭、圖片、schema）、HTTP 錯誤分類 |
+| `test/gemini_client_test.dart` | Gemini 請求格式（路徑、金鑰標頭、圖片、schema）、HTTP 錯誤分類、忙線／太慢時改用備援模型 |
+| `test/throw_rules_test.dart` | 挑最傷身的那道、飯麵統一圖、名稱關鍵字猜類別、schema 與 `FoodCategory` 一致、解析類別 |
+| `test/migration_test.dart` | v1 資料庫升級到 v2 後舊資料保留、`category` 補成 `other` |
 | `test/meal_repository_test.dart` | 讀回的食物帶 id、修改食物、刪掉最後一道食物時整餐與照片一起刪 |
 | `test/feed_controller_test.dart` | 完整記一餐流程（in-memory SQLite）、取消選圖、失敗後手動新增、編輯換算、取消後忽略結果、超時 |
 
@@ -399,5 +460,10 @@ flutter test
 | 假進度條速度 | `state/feed_controller.dart` 的 `_startFakeProgress` |
 | 顏色、字型 | `ui/theme/munchi_theme.dart` |
 | 文字、翻譯 | `ui/l10n/strings.dart` |
-| 反應動畫 | `ui/screens/home/character_stage.dart` ＋ `CharacterController.impactDelay` |
+| Rive 反應動畫的長度（改了 .riv 的 hit／poop 長度時） | `CharacterController.riveReactionLength` |
+| 食物類別、對應的圖、名稱關鍵字 | `domain/models/food_category.dart` |
+| 丟哪一道食物 | `domain/rules/throw_rules.dart` |
+| 新增一張食物圖 | `assets/images/food/` ＋ `FoodCategory` 加一項 ＋ `vlm_prompt.dart` 的 `_categoryCodes` |
+| 角色在畫面上的位置、大小 | `character_stage.dart` 的 `_crop`、`_charDrop`、`_baseWidth` |
+| 備援模型 | `.env` 的 `GEMINI_FALLBACK_MODEL` |
 | 資料表欄位 | `data/db/app_database.dart` → build_runner |

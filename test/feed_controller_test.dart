@@ -186,4 +186,62 @@ void main() {
     expect(c.canFeed, isFalse);
     c.dispose();
   });
+
+  group('補記過去的餐', () {
+    final now = DateTime(2026, 12, 14, 18, 30);
+    FeedController makeAt({DateTime? eatenAt}) => FeedController(
+      vlm: vlm,
+      picker: picker,
+      meals: repo,
+      language: () => 'en',
+      onMealSaved: (m) async => saved.add(m),
+      eatenAt: eatenAt,
+      clock: () => now,
+    );
+
+    Future<Meal?> feedOne(FeedController c) async {
+      c.addItem();
+      c.editor!.setName('rice');
+      c.saveEdit();
+      return c.feed();
+    }
+
+    test('預設是現在，存檔後通知小人', () async {
+      final c = makeAt();
+      expect(c.eatenAt, now);
+      expect(c.isBackfill, isFalse);
+      final meal = await feedOne(c);
+      expect(meal!.eatenAt, now);
+      expect(saved, hasLength(1));
+      c.dispose();
+    });
+
+    test('改成前幾天：存在那一天，不通知小人', () async {
+      final c = makeAt();
+      c.setEatenAt(DateTime(2026, 12, 10, 12));
+      expect(c.isBackfill, isTrue);
+      final meal = await feedOne(c);
+      expect(meal!.eatenAt, DateTime(2026, 12, 10, 12));
+      expect(saved, isEmpty);
+      expect((await repo.watchAll().first).single.eatenAt, DateTime(2026, 12, 10, 12));
+      c.dispose();
+    });
+
+    test('今天稍早：仍算今天，通知小人', () async {
+      final c = makeAt();
+      c.setEatenAt(DateTime(2026, 12, 14, 8));
+      expect(c.isBackfill, isFalse);
+      await feedOne(c);
+      expect(saved, hasLength(1));
+      c.dispose();
+    });
+
+    test('從紀錄頁帶入日期；不能選未來', () async {
+      final c = makeAt(eatenAt: DateTime(2026, 12, 1, 12));
+      expect(c.isBackfill, isTrue);
+      c.setEatenAt(DateTime(2026, 12, 20));
+      expect(c.eatenAt, now);
+      c.dispose();
+    });
+  });
 }

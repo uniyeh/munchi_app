@@ -52,7 +52,15 @@ class KeyValues extends Table {
 @DriftDatabase(tables: [Meals, MealItems, KeyValues])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'munchi'));
+      : super(executor ??
+            driftDatabase(
+              name: 'munchi',
+              // 只有網頁版用得到：sqlite3.wasm 和 drift_worker.js 放在 web/。
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ));
 
   /// 改了資料表就 +1，並在 [migration] 寫升級步驟。
   @override

@@ -70,6 +70,18 @@ abstract class AppStrings {
   // 結果
   String mealSlot(MealSlot slot);
   String todayAt(String time);
+
+  /// 結果頁的用餐時間：今天只顯示時間，其他天加上日期。
+  String mealTimeLine(DateTime t, {required bool isToday}) {
+    final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return isToday ? todayAt(hm) : '${dayTitle(t)} · $hm';
+  }
+
+  String get changeTime;
+  String get done;
+  String get backfillNote;
+  String backfilledTo(DateTime day);
+  String get addMealThisDay;
   String aiFound(int n);
   String portionLine(Portion p);
   String get addFood;
@@ -198,6 +210,11 @@ class _En extends AppStrings {
         MealSlot.snack => 'Snack',
       };
   @override String todayAt(String time) => 'Today · $time';
+  @override String get changeTime => 'Change meal time';
+  @override String get done => 'Done';
+  @override String get backfillNote => "Logged for an earlier day — Munchi won't react.";
+  @override String backfilledTo(DateTime d) => 'Added to ${dayTitle(d)}';
+  @override String get addMealThisDay => 'Add a meal to this day';
   @override String aiFound(int n) => n == 1 ? 'AI found 1 food' : 'AI found $n foods';
   @override String portionLine(Portion p) => 'Portion ${p.code}';
   @override String get addFood => 'Add food';
@@ -338,6 +355,11 @@ class _Zh extends AppStrings {
         MealSlot.snack => '點心',
       };
   @override String todayAt(String time) => '今天 · $time';
+  @override String get changeTime => '修改用餐時間';
+  @override String get done => '完成';
+  @override String get backfillNote => '補記過去的餐，小人不會有反應。';
+  @override String backfilledTo(DateTime d) => '已補記到 ${dayTitle(d)}';
+  @override String get addMealThisDay => '補記這一天';
   @override String aiFound(int n) => 'AI 找到 $n 樣';
   @override String portionLine(Portion p) => '份量 ${portionName(p)}';
   @override String get addFood => '新增食物';

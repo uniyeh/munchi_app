@@ -15,7 +15,8 @@ import 'feed_result_panel.dart';
 
 /// 打開「記一餐」流程。蓋一層半透明遮罩，擋住下層的點擊。
 /// 每次打開建立新的 [FeedController]，關閉時自動丟棄。
-Future<void> showFeedFlow(BuildContext context) {
+/// [eatenAt] 不給就是現在；從紀錄頁補記過去的某一天時帶入那一天。
+Future<void> showFeedFlow(BuildContext context, {DateTime? eatenAt}) {
   final deps = context.read<AppDependencies>();
   return showGeneralDialog<void>(
     context: context,
@@ -32,6 +33,7 @@ Future<void> showFeedFlow(BuildContext context) {
         language: () => deps.settings.language,
         onMealSaved: deps.character.onMealLogged,
         timeout: deps.config.analyzeTimeout,
+        eatenAt: eatenAt,
       ),
       child: const _FeedFlowView(),
     ),

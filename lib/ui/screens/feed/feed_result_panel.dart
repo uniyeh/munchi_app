@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../domain/models/food_item.dart';
@@ -9,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../../theme/munchi_theme.dart';
 import '../../widgets/dashed.dart';
 import '../../widgets/ink_widgets.dart';
+import '../../widgets/meal_time_picker.dart';
 import 'feed_flow.dart';
 
 /// 結果確認：照片、食物清單（點了可編輯）、總熱量、Feed!
@@ -31,8 +31,8 @@ class FeedResultPanel extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.mealSlot(MealSlot.at(c.startedAt)), style: MunchiText.title),
-                  Text(s.todayAt(DateFormat('HH:mm').format(c.startedAt)), style: MunchiText.small),
+                  Text(s.mealSlot(MealSlot.at(c.eatenAt)), style: MunchiText.title),
+                  _MealTimeButton(controller: c),
                 ],
               ),
             ),
@@ -76,8 +76,14 @@ class FeedResultPanel extends StatelessWidget {
           onPressed: c.canFeed
               ? () async {
                   final nav = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final backfill = c.isBackfill;
                   final meal = await c.feed();
-                  if (meal != null) nav.pop();
+                  if (meal == null) return;
+                  nav.pop();
+                  if (backfill) {
+                    messenger.showSnackBar(SnackBar(content: Text(s.backfilledTo(meal.eatenAt))));
+                  }
                 }
               : null,
         ),
@@ -90,6 +96,48 @@ class FeedResultPanel extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 用餐時間：點了可以改日期與時間（補記過去的餐）。
+class _MealTimeButton extends StatelessWidget {
+  const _MealTimeButton({required this.controller});
+
+  final FeedController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final c = controller;
+    return Semantics(
+      button: true,
+      label: s.changeTime,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          final t = await showMealTimePicker(context, initial: c.eatenAt, now: DateTime.now());
+          if (t != null) c.setEatenAt(t);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(s.mealTimeLine(c.eatenAt, isToday: !c.isBackfill), style: MunchiText.small),
+                const SizedBox(width: 4),
+                const Icon(Icons.edit_outlined, size: 14, color: MunchiColors.muted),
+              ],
+            ),
+            if (c.isBackfill)
+              Text(
+                s.backfillNote,
+                style: MunchiText.of(11, weight: FontWeight.w600, color: MunchiColors.flame),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

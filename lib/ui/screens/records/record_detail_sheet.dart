@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../../theme/munchi_theme.dart';
 import '../../widgets/dashed.dart';
 import '../../widgets/ink_widgets.dart';
+import '../feed/feed_flow.dart';
 import 'record_item_editor.dart';
 
 /// 打開某一天的詳情（下滑關閉，左右箭頭換日）。
@@ -104,7 +105,18 @@ class _RecordDetailSheetState extends State<_RecordDetailSheet> {
                           ),
                         ),
                 ),
-                const SizedBox(height: 14),
+                Center(
+                  child: TextLink(
+                    label: s.addMealThisDay,
+                    icon: Icons.add_rounded,
+                    fontSize: 14,
+                    onPressed: () => showFeedFlow(
+                      context,
+                      // 今天就用現在的時間；過去的某一天先放中午，結果頁可以再改。
+                      eatenAt: _day == c.today ? null : DateTime(_day.year, _day.month, _day.day, 12),
+                    ),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 58),
                   child: Column(

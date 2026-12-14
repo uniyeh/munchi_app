@@ -25,7 +25,19 @@ flutter run --dart-define-from-file=.env
 
 沒有 `.env` 或金鑰是空的時，App 會改用假資料（MockVlmClient），流程一樣能走完。
 
+Gemini 主模型忙線（503）或太慢時，會自動改用 `GEMINI_FALLBACK_MODEL`（預設 `gemini-flash-lite-latest`）。
+
 金鑰會被編進 App，只適合裝在自己手機 Demo；上架前要改走後端代理（見 ARCHITECTURE.md 第 3 節）。
+
+## 網頁版（介紹頁的線上試玩）
+
+```bash
+flutter build web --release --no-web-resources-cdn
+```
+
+- 不要帶 `.env`：網頁版是公開的，金鑰會被看到，所以一律用假資料 AI。
+- 輸出在 `build/web/`，複製到介紹頁 repo 的 `app/`（可刪掉 `*.symbols`、`*.map`），再把 `index.html` 的 `<base href="/">` 改成 `<base href="./">`。
+- 資料庫靠 `web/sqlite3.wasm` 與 `web/drift_worker.js`；網頁版不存照片。
 
 ## 測試
 
@@ -43,11 +55,22 @@ dart run build_runner build
 
 ## 更新小人
 
-Rive 重新匯出後覆蓋 `assets/character.riv`，在 `flutter run` 的終端機按 `R` 完整重啟。
+Rive 重新匯出後覆蓋 `assets/character.riv`。換了資產檔，按 `R` 不會重新載入：要按 `q` 結束，再重新執行 `flutter run`（或雙擊 `run_munchi.command`）。
 
-小人的 View Model 至少要有 trigger `eat0`、`eat1`、`eat2`，分別是預設、胖一階、胖兩階。
+小人的 View Model（`Munchi`）：
+
+- Trigger `eat0`、`eat1`、`eat2`：最瘦、中等、最胖。
+- Trigger `hit`、`poop`：被砸、拉便便。
+- Image `food`：被砸時丟的食物圖，程式會換成 `assets/images/food/` 裡的 PNG。
+
+注意：artboard 背景要透明；`hit`／`poop` 的長度改了，要一起改 `CharacterController.riveReactionLength`。詳見 ARCHITECTURE.md 第 5 節。
 
 長按設定頁最下面的版本號，可以打開 Rive 測試頁，檢查所有動畫屬性。
+
+## 圖片素材
+
+- `assets/images/food/`：被砸時丟的食物圖（256×256 透明 PNG），`source/` 裡是 SVG 原始檔。
+- `assets/images/icon/`：App icon 原始檔；iOS 用的各尺寸在 `ios/Runner/Assets.xcassets/AppIcon.appiconset/`。
 
 ## 字型
 
