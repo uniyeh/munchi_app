@@ -22,8 +22,7 @@ class HealthRules {
       return list.fold<int>(0, (s, i) => s + i.health.score) / list.length;
     }
     final totalWeight = list.fold<double>(0, (s, i) => s + _weight(i.kcal));
-    final weighted =
-        list.fold<double>(0, (s, i) => s + i.health.score * _weight(i.kcal));
+    final weighted = list.fold<double>(0, (s, i) => s + i.health.score * _weight(i.kcal));
     return weighted / totalWeight;
   }
 

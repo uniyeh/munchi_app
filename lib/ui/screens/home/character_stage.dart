@@ -14,8 +14,8 @@ import 'rainbow_poop.dart';
 
 /// 首頁中間：對話泡泡＋Rive 小人＋反應動畫（被砸／彩虹便便／吃得開心）。
 ///
-/// Rive 目前只有胖瘦三階（eat0–eat2），被砸與便便的動作先用 Flutter 畫在小人上層；
-/// 之後 Rive 做好這些動畫，只要把 [_ReactionLayer] 換成觸發 Rive trigger。
+/// .riv 有 hit／poop 動畫時，被砸與便便由 Rive 播（CharacterController 觸發），
+/// 這裡只負責對話泡泡；舊版 .riv 沒有這些動畫時，才用 Flutter 的 [_ReactionLayer] 畫。
 class CharacterStage extends StatefulWidget {
   const CharacterStage({super.key});
 
@@ -80,11 +80,13 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
       animation: _anim,
       builder: (context, _) {
         final t = _anim.value;
-        final bubble = _playing != null && _bubbleVisible(_playing!, t)
+        // Rive 負責 hit／poop 時，Flutter 不畫食物、便便，也不晃小人。
+        final flutterFx = !character.riveReactions || _playing == Reaction.munch;
+        final bubble = _playing != null && (!flutterFx || _bubbleVisible(_playing!, t))
             ? s.reactionLine(_playing!)
             : hasMealsToday
-                ? s.bubbleMore
-                : s.bubbleEmpty;
+            ? s.bubbleMore
+            : s.bubbleEmpty;
 
         return LayoutBuilder(
           builder: (context, box) {
@@ -119,11 +121,11 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
                         top: _charDrop * scale,
                         child: Transform(
                           alignment: Alignment.bottomCenter,
-                          transform: _bodyTransform(_playing, t),
+                          transform: flutterFx ? _bodyTransform(_playing, t) : Matrix4.identity(),
                           child: SizedBox(width: w, height: h, child: _rive(character)),
                         ),
                       ),
-                      if (_playing != null)
+                      if (_playing != null && flutterFx)
                         Positioned.fill(
                           child: IgnorePointer(
                             child: _ReactionLayer(reaction: _playing!, t: t, scale: scale),
@@ -148,11 +150,12 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
     if (!rive.isReady) {
       return const Center(child: CircularProgressIndicator(color: MunchiColors.ink));
     }
-    // 只顯示 artboard 裡角色所在的範圍（[_crop]），其餘透明空白裁掉。
-    return LayoutBuilder(builder: (context, box) {
-      final k = box.maxWidth / _crop.width;
-      return ClipRect(
-        child: IgnorePointer(
+    // 以 artboard 裡角色所在的範圍（[_crop]）對齊版面；範圍外不裁掉，
+    // 這樣從畫面上方丟進來的食物、旁邊的便便也看得到（artboard 背景須為透明）。
+    return LayoutBuilder(
+      builder: (context, box) {
+        final k = box.maxWidth / _crop.width;
+        return IgnorePointer(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -165,9 +168,9 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
               ),
             ],
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   /// Rive artboard 尺寸（iPhone 14 畫布）。
@@ -181,10 +184,10 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
   static const _baseWidth = 260.0;
 
   static bool _bubbleVisible(Reaction r, double t) => switch (r) {
-        Reaction.hit => t > 0.38,
-        Reaction.poop => t > 0.45,
-        Reaction.munch => true,
-      };
+    Reaction.hit => t > 0.38,
+    Reaction.poop => t > 0.45,
+    Reaction.munch => true,
+  };
 
   /// 小人本身的晃動：被砸時左右抖、用力時壓扁、開心時彈一下。
   static Matrix4 _bodyTransform(Reaction? r, double t) {
@@ -219,7 +222,7 @@ class _CharacterStageState extends State<CharacterStage> with SingleTickerProvid
 }
 
 /// 小人往下移多少，讓腳踩在影子上。
-const _charDrop = 15.0;
+const _charDrop = 10.0;
 
 /// 把 t 映射到區間 [a, b] 內的 0…1（區間外夾住）。
 double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
@@ -233,105 +236,114 @@ class _ReactionLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final cx = box.maxWidth / 2;
-      final children = <Widget>[];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cx = box.maxWidth / 2;
+        final children = <Widget>[];
 
-      switch (reaction) {
-        case Reaction.hit:
-          // 漢堡從右上角飛進來，砸在頭上後彈開淡出。
-          final fly = Curves.easeIn.transform(_seg(t, 0, 0.4));
-          final bounce = _seg(t, 0.4, 0.8);
-          final start = Offset(box.maxWidth + 40, -120);
-          final hit = Offset(cx + 20 * scale, (40 + _charDrop) * scale);
-          var pos = Offset.lerp(start, hit, fly)!;
-          var angle = fly * math.pi * 2;
-          var opacity = 1.0;
-          if (bounce > 0) {
-            pos = hit + Offset(bounce * 90, -math.sin(bounce * math.pi) * 60 + bounce * 40);
-            angle += bounce * 3;
-            opacity = 1 - bounce;
-          }
-          children.add(Positioned(
-            left: pos.dx - 28,
-            top: pos.dy - 28,
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.rotate(
-                angle: angle,
-                child: const Text('🍔', style: TextStyle(fontSize: 48)),
-              ),
-            ),
-          ));
-          // 撞擊星星
-          final pow = _seg(t, 0.38, 0.62);
-          if (pow > 0 && pow < 1) {
-            children.add(Positioned(
-              left: hit.dx - 50,
-              top: hit.dy - 50,
-              child: Opacity(
-                opacity: 1 - pow,
-                child: Transform.scale(
-                  scale: 0.6 + pow * 0.8,
-                  child: const _Burst(size: 100),
-                ),
-              ),
-            ));
-          }
-
-        case Reaction.poop:
-          // 用力 → 便便從小人身後掉到地上、彈一下 → 閃亮亮 → 淡出。
-          final drop = _seg(t, 0.4, 0.55);
-          final pop = Curves.elasticOut.transform(_seg(t, 0.5, 0.75));
-          final fade = 1 - _seg(t, 0.88, 1);
-          if (drop > 0) {
-            final y = box.maxHeight - 70 * scale - (1 - drop) * 40;
-            children.add(Positioned(
-              left: cx + 70 * scale,
-              top: y,
-              child: Opacity(
-                opacity: fade,
-                child: Transform.scale(
-                  scale: 0.3 + 0.7 * (drop < 1 ? drop : pop),
-                  alignment: Alignment.bottomCenter,
-                  child: RainbowPoop(size: 72 * scale),
-                ),
-              ),
-            ));
-          }
-          final sparkle = _seg(t, 0.55, 0.95);
-          if (sparkle > 0) {
-            for (var i = 0; i < 4; i++) {
-              final a = i * math.pi / 2 + sparkle * 1.2;
-              final r = 46 * scale + sparkle * 20;
-              children.add(Positioned(
-                left: cx + 106 * scale + math.cos(a) * r - 10,
-                top: box.maxHeight - 40 * scale + math.sin(a) * r * 0.7 - 10,
-                child: Opacity(
-                  opacity: fade * (1 - (sparkle - 0.6).clamp(0, 1)),
-                  child: const Text('✨', style: TextStyle(fontSize: 20)),
-                ),
-              ));
+        switch (reaction) {
+          case Reaction.hit:
+            // 漢堡從右上角飛進來，砸在頭上後彈開淡出。
+            final fly = Curves.easeIn.transform(_seg(t, 0, 0.4));
+            final bounce = _seg(t, 0.4, 0.8);
+            final start = Offset(box.maxWidth + 40, -120);
+            final hit = Offset(cx + 20 * scale, (40 + _charDrop) * scale);
+            var pos = Offset.lerp(start, hit, fly)!;
+            var angle = fly * math.pi * 2;
+            var opacity = 1.0;
+            if (bounce > 0) {
+              pos = hit + Offset(bounce * 90, -math.sin(bounce * math.pi) * 60 + bounce * 40);
+              angle += bounce * 3;
+              opacity = 1 - bounce;
             }
-          }
-
-        case Reaction.munch:
-          final hearts = _seg(t, 0.2, 1);
-          for (var i = 0; i < 3; i++) {
-            final dx = (i - 1) * 50.0;
-            children.add(Positioned(
-              left: cx + dx - 12,
-              top: 30 - hearts * 60 - i * 8,
-              child: Opacity(
-                opacity: (1 - hearts).clamp(0, 1),
-                child: const Text('💛', style: TextStyle(fontSize: 22)),
+            children.add(
+              Positioned(
+                left: pos.dx - 28,
+                top: pos.dy - 28,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Transform.rotate(
+                    angle: angle,
+                    child: const Text('🍔', style: TextStyle(fontSize: 48)),
+                  ),
+                ),
               ),
-            ));
-          }
-      }
+            );
+            // 撞擊星星
+            final pow = _seg(t, 0.38, 0.62);
+            if (pow > 0 && pow < 1) {
+              children.add(
+                Positioned(
+                  left: hit.dx - 50,
+                  top: hit.dy - 50,
+                  child: Opacity(
+                    opacity: 1 - pow,
+                    child: Transform.scale(scale: 0.6 + pow * 0.8, child: const _Burst(size: 100)),
+                  ),
+                ),
+              );
+            }
 
-      return Stack(clipBehavior: Clip.none, children: children);
-    });
+          case Reaction.poop:
+            // 用力 → 便便從小人身後掉到地上、彈一下 → 閃亮亮 → 淡出。
+            final drop = _seg(t, 0.4, 0.55);
+            final pop = Curves.elasticOut.transform(_seg(t, 0.5, 0.75));
+            final fade = 1 - _seg(t, 0.88, 1);
+            if (drop > 0) {
+              final y = box.maxHeight - 70 * scale - (1 - drop) * 40;
+              children.add(
+                Positioned(
+                  left: cx + 70 * scale,
+                  top: y,
+                  child: Opacity(
+                    opacity: fade,
+                    child: Transform.scale(
+                      scale: 0.3 + 0.7 * (drop < 1 ? drop : pop),
+                      alignment: Alignment.bottomCenter,
+                      child: RainbowPoop(size: 72 * scale),
+                    ),
+                  ),
+                ),
+              );
+            }
+            final sparkle = _seg(t, 0.55, 0.95);
+            if (sparkle > 0) {
+              for (var i = 0; i < 4; i++) {
+                final a = i * math.pi / 2 + sparkle * 1.2;
+                final r = 46 * scale + sparkle * 20;
+                children.add(
+                  Positioned(
+                    left: cx + 106 * scale + math.cos(a) * r - 10,
+                    top: box.maxHeight - 40 * scale + math.sin(a) * r * 0.7 - 10,
+                    child: Opacity(
+                      opacity: fade * (1 - (sparkle - 0.6).clamp(0, 1)),
+                      child: const Text('✨', style: TextStyle(fontSize: 20)),
+                    ),
+                  ),
+                );
+              }
+            }
+
+          case Reaction.munch:
+            final hearts = _seg(t, 0.2, 1);
+            for (var i = 0; i < 3; i++) {
+              final dx = (i - 1) * 50.0;
+              children.add(
+                Positioned(
+                  left: cx + dx - 12,
+                  top: 30 - hearts * 60 - i * 8,
+                  child: Opacity(
+                    opacity: (1 - hearts).clamp(0, 1),
+                    child: const Text('💛', style: TextStyle(fontSize: 22)),
+                  ),
+                ),
+              );
+            }
+        }
+
+        return Stack(clipBehavior: Clip.none, children: children);
+      },
+    );
   }
 }
 

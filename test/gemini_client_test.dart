@@ -20,7 +20,10 @@ void main() {
             {
               'content': {
                 'parts': [
-                  {'text': '{"items":[{"name":"Salad","portion":"M","kcal":300,"health":"very_healthy"}]}'},
+                  {
+                    'text':
+                        '{"items":[{"name":"Salad","portion":"M","kcal":300,"health":"very_healthy"}]}',
+                  },
                 ],
               },
             },
@@ -50,6 +53,67 @@ void main() {
     expect(
       () => vlm.analyzeText('rice', language: 'en'),
       throwsA(isA<VlmException>().having((e) => e.failure, 'f', VlmFailure.auth)),
+    );
+  });
+
+  http.Response ok() => http.Response(
+    jsonEncode({
+      'candidates': [
+        {
+          'content': {
+            'parts': [
+              {
+                'text':
+                    '{"items":[{"name":"Rice","portion":"M","kcal":500,"health":"okay","category":"rice"}]}',
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    200,
+  );
+
+  test('主模型 503 忙線 → 改用備援模型', () async {
+    final called = <String>[];
+    final vlm = GeminiVlmClient(
+      apiKey: 'k',
+      model: 'main',
+      fallbackModels: ['lite'],
+      httpClient: MockClient((req) async {
+        called.add(req.url.pathSegments.last);
+        return req.url.path.contains('main') ? http.Response('busy', 503) : ok();
+      }),
+    );
+    final items = await vlm.analyzeText('rice', language: 'en');
+    expect(called, ['main:generateContent', 'lite:generateContent']);
+    expect(items.single.name, 'Rice');
+  });
+
+  test('主模型太慢 → 改用備援模型', () async {
+    final vlm = GeminiVlmClient(
+      apiKey: 'k',
+      model: 'main',
+      fallbackModels: ['lite'],
+      attemptTimeout: const Duration(milliseconds: 50),
+      httpClient: MockClient((req) async {
+        if (req.url.path.contains('main')) await Future<void>.delayed(const Duration(seconds: 1));
+        return ok();
+      }),
+    );
+    expect((await vlm.analyzeText('rice', language: 'en')).single.name, 'Rice');
+  });
+
+  test('全部忙線 → network 失敗', () async {
+    final vlm = GeminiVlmClient(
+      apiKey: 'k',
+      model: 'main',
+      fallbackModels: ['lite'],
+      httpClient: MockClient((_) async => http.Response('busy', 503)),
+    );
+    expect(
+      () => vlm.analyzeText('rice', language: 'en'),
+      throwsA(isA<VlmException>().having((e) => e.failure, 'f', VlmFailure.network)),
     );
   });
 }

@@ -16,17 +16,17 @@ class MockVlmClient implements VlmClient {
 
   static const _meals = [
     [
-      ('Braised pork rice', '滷肉飯', Portion.m, 520, HealthLevel.unhealthy),
-      ('Marinated egg', '滷蛋', Portion.s, 80, HealthLevel.okay),
-      ('Stir-fried greens', '炒青菜', Portion.m, 120, HealthLevel.healthy),
+      ('Braised pork rice', '滷肉飯', Portion.m, 520, HealthLevel.unhealthy, FoodCategory.rice),
+      ('Marinated egg', '滷蛋', Portion.s, 80, HealthLevel.okay, FoodCategory.other),
+      ('Stir-fried greens', '炒青菜', Portion.m, 120, HealthLevel.healthy, FoodCategory.other),
     ],
     [
-      ('Chicken salad', '雞肉沙拉', Portion.m, 380, HealthLevel.veryHealthy),
-      ('Soy milk', '無糖豆漿', Portion.m, 110, HealthLevel.healthy),
+      ('Chicken salad', '雞肉沙拉', Portion.m, 380, HealthLevel.veryHealthy, FoodCategory.other),
+      ('Soy milk', '無糖豆漿', Portion.m, 110, HealthLevel.healthy, FoodCategory.other),
     ],
     [
-      ('Bubble milk tea', '珍珠奶茶', Portion.l, 520, HealthLevel.junk),
-      ('Fried chicken cutlet', '雞排', Portion.m, 610, HealthLevel.junk),
+      ('Bubble milk tea', '珍珠奶茶', Portion.l, 520, HealthLevel.junk, FoodCategory.bubbleTea),
+      ('Fried chicken cutlet', '雞排', Portion.m, 610, HealthLevel.junk, FoodCategory.friedChicken),
     ],
   ];
 
@@ -35,22 +35,20 @@ class MockVlmClient implements VlmClient {
       _fake(language);
 
   @override
-  Future<List<FoodItem>> analyzeText(String text, {required String language}) =>
-      _fake(language);
+  Future<List<FoodItem>> analyzeText(String text, {required String language}) => _fake(language);
 
   Future<List<FoodItem>> _fake(String language) async {
-    await Future<void>.delayed(
-      delay ?? Duration(milliseconds: 1500 + _random.nextInt(1500)),
-    );
+    await Future<void>.delayed(delay ?? Duration(milliseconds: 1500 + _random.nextInt(1500)));
     final meal = _meals[_random.nextInt(_meals.length)];
     return [
-      for (final (en, zh, portion, kcal, health) in meal)
+      for (final (en, zh, portion, kcal, health, category) in meal)
         FoodItem(
           name: language == 'zh' ? zh : en,
           portion: portion,
           kcal: kcal,
           health: health,
           aiHealth: health,
+          category: category,
         ),
     ];
   }

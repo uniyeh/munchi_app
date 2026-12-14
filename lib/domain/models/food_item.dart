@@ -2,6 +2,10 @@
 /// 純 Dart，不依賴 Flutter 或資料庫，方便測試與重用。
 library;
 
+import 'food_category.dart';
+
+export 'food_category.dart';
+
 /// 份量：小／中／大。改份量時熱量照 [factor] 比例換算。
 enum Portion {
   s('S', 0.7),
@@ -16,10 +20,8 @@ enum Portion {
   /// 相對於中份的熱量倍率。
   final double factor;
 
-  static Portion fromCode(String? code) => Portion.values.firstWhere(
-        (p) => p.code == code?.toUpperCase(),
-        orElse: () => Portion.m,
-      );
+  static Portion fromCode(String? code) =>
+      Portion.values.firstWhere((p) => p.code == code?.toUpperCase(), orElse: () => Portion.m);
 }
 
 /// 健康色尺：+2（很健康）… −2（垃圾食物）。
@@ -48,6 +50,7 @@ class FoodItem {
     required this.health,
     this.aiHealth,
     this.editedByUser = false,
+    this.category = FoodCategory.other,
     this.id,
   });
 
@@ -64,22 +67,25 @@ class FoodItem {
 
   final bool editedByUser;
 
+  /// 食物類別（AI 判斷；手動新增為 [FoodCategory.other]）。只用來挑被砸時丟的圖。
+  final FoodCategory category;
+
   FoodItem copyWith({
     String? name,
     Portion? portion,
     int? kcal,
     HealthLevel? health,
     bool? editedByUser,
-  }) =>
-      FoodItem(
-        name: name ?? this.name,
-        portion: portion ?? this.portion,
-        kcal: kcal ?? this.kcal,
-        health: health ?? this.health,
-        aiHealth: aiHealth,
-        editedByUser: editedByUser ?? this.editedByUser,
-        id: id,
-      );
+  }) => FoodItem(
+    name: name ?? this.name,
+    portion: portion ?? this.portion,
+    kcal: kcal ?? this.kcal,
+    health: health ?? this.health,
+    aiHealth: aiHealth,
+    editedByUser: editedByUser ?? this.editedByUser,
+    category: category,
+    id: id,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -90,11 +96,12 @@ class FoodItem {
       other.kcal == kcal &&
       other.health == health &&
       other.aiHealth == aiHealth &&
-      other.editedByUser == editedByUser;
+      other.editedByUser == editedByUser &&
+      other.category == category;
 
   @override
   int get hashCode =>
-      Object.hash(id, name, portion, kcal, health, aiHealth, editedByUser);
+      Object.hash(id, name, portion, kcal, health, aiHealth, editedByUser, category);
 
   @override
   String toString() => 'FoodItem($name, ${portion.code}, $kcal kcal, $health)';

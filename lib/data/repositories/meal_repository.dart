@@ -73,6 +73,7 @@ class MealRepository {
               aiHealth: Value(item.aiHealth?.score),
               editedByUser: Value(item.editedByUser),
               position: Value(i),
+              category: Value(item.category.code),
             ),
         ]);
       });
@@ -150,6 +151,7 @@ class MealRepository {
         health: HealthLevel.fromScore(r.health),
         aiHealth: r.aiHealth == null ? null : HealthLevel.fromScore(r.aiHealth!),
         editedByUser: r.editedByUser,
+        category: FoodCategory.fromCode(r.category),
         id: r.id,
       );
 

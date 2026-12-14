@@ -7,8 +7,8 @@ enum MealInputType {
   text,
   manual;
 
-  static MealInputType fromName(String? name) => MealInputType.values
-      .firstWhere((t) => t.name == name, orElse: () => MealInputType.manual);
+  static MealInputType fromName(String? name) =>
+      MealInputType.values.firstWhere((t) => t.name == name, orElse: () => MealInputType.manual);
 }
 
 /// 依時間判斷的餐別，用在結果頁標題。

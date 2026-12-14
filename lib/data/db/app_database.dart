@@ -34,6 +34,9 @@ class MealItems extends Table {
   IntColumn get aiHealth => integer().nullable()();
   BoolColumn get editedByUser => boolean().withDefault(const Constant(false))();
   IntColumn get position => integer().withDefault(const Constant(0))();
+
+  /// 食物類別代碼（見 FoodCategory），v2 新增。
+  TextColumn get category => text().withDefault(const Constant('other'))();
 }
 
 /// 設定與小人狀態（每日目標、語言、體型階數）。
@@ -53,10 +56,15 @@ class AppDatabase extends _$AppDatabase {
 
   /// 改了資料表就 +1，並在 [migration] 寫升級步驟。
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2：meal_items 加上食物類別欄位。
+          if (from < 2) await m.addColumn(mealItems, mealItems.category);
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },

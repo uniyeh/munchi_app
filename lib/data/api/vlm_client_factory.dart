@@ -9,7 +9,11 @@ import 'vlm_client.dart';
 VlmClient createVlmClient(AppConfig config) {
   switch (config.vlmProvider) {
     case 'gemini' when config.geminiApiKey.isNotEmpty:
-      return GeminiVlmClient(apiKey: config.geminiApiKey, model: config.geminiModel);
+      return GeminiVlmClient(
+        apiKey: config.geminiApiKey,
+        model: config.geminiModel,
+        fallbackModels: [config.geminiFallbackModel],
+      );
     case 'mock':
       return MockVlmClient();
     default:

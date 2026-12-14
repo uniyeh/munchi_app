@@ -467,6 +467,18 @@ class $MealItemsTable extends MealItems
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('other'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -478,6 +490,7 @@ class $MealItemsTable extends MealItems
     aiHealth,
     editedByUser,
     position,
+    category,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -555,6 +568,12 @@ class $MealItemsTable extends MealItems
         position.isAcceptableOrUnknown(data['position']!, _positionMeta),
       );
     }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
     return context;
   }
 
@@ -600,6 +619,10 @@ class $MealItemsTable extends MealItems
         DriftSqlType.int,
         data['${effectivePrefix}position'],
       )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
     );
   }
 
@@ -623,6 +646,9 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
   final int? aiHealth;
   final bool editedByUser;
   final int position;
+
+  /// 食物類別代碼（見 FoodCategory），v2 新增。
+  final String category;
   const MealItemRow({
     required this.id,
     required this.mealId,
@@ -633,6 +659,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
     this.aiHealth,
     required this.editedByUser,
     required this.position,
+    required this.category,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -648,6 +675,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
     }
     map['edited_by_user'] = Variable<bool>(editedByUser);
     map['position'] = Variable<int>(position);
+    map['category'] = Variable<String>(category);
     return map;
   }
 
@@ -664,6 +692,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
           : Value(aiHealth),
       editedByUser: Value(editedByUser),
       position: Value(position),
+      category: Value(category),
     );
   }
 
@@ -682,6 +711,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
       aiHealth: serializer.fromJson<int?>(json['aiHealth']),
       editedByUser: serializer.fromJson<bool>(json['editedByUser']),
       position: serializer.fromJson<int>(json['position']),
+      category: serializer.fromJson<String>(json['category']),
     );
   }
   @override
@@ -697,6 +727,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
       'aiHealth': serializer.toJson<int?>(aiHealth),
       'editedByUser': serializer.toJson<bool>(editedByUser),
       'position': serializer.toJson<int>(position),
+      'category': serializer.toJson<String>(category),
     };
   }
 
@@ -710,6 +741,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
     Value<int?> aiHealth = const Value.absent(),
     bool? editedByUser,
     int? position,
+    String? category,
   }) => MealItemRow(
     id: id ?? this.id,
     mealId: mealId ?? this.mealId,
@@ -720,6 +752,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
     aiHealth: aiHealth.present ? aiHealth.value : this.aiHealth,
     editedByUser: editedByUser ?? this.editedByUser,
     position: position ?? this.position,
+    category: category ?? this.category,
   );
   MealItemRow copyWithCompanion(MealItemsCompanion data) {
     return MealItemRow(
@@ -734,6 +767,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
           ? data.editedByUser.value
           : this.editedByUser,
       position: data.position.present ? data.position.value : this.position,
+      category: data.category.present ? data.category.value : this.category,
     );
   }
 
@@ -748,7 +782,8 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
           ..write('health: $health, ')
           ..write('aiHealth: $aiHealth, ')
           ..write('editedByUser: $editedByUser, ')
-          ..write('position: $position')
+          ..write('position: $position, ')
+          ..write('category: $category')
           ..write(')'))
         .toString();
   }
@@ -764,6 +799,7 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
     aiHealth,
     editedByUser,
     position,
+    category,
   );
   @override
   bool operator ==(Object other) =>
@@ -777,7 +813,8 @@ class MealItemRow extends DataClass implements Insertable<MealItemRow> {
           other.health == this.health &&
           other.aiHealth == this.aiHealth &&
           other.editedByUser == this.editedByUser &&
-          other.position == this.position);
+          other.position == this.position &&
+          other.category == this.category);
 }
 
 class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
@@ -790,6 +827,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
   final Value<int?> aiHealth;
   final Value<bool> editedByUser;
   final Value<int> position;
+  final Value<String> category;
   const MealItemsCompanion({
     this.id = const Value.absent(),
     this.mealId = const Value.absent(),
@@ -800,6 +838,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
     this.aiHealth = const Value.absent(),
     this.editedByUser = const Value.absent(),
     this.position = const Value.absent(),
+    this.category = const Value.absent(),
   });
   MealItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -811,6 +850,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
     this.aiHealth = const Value.absent(),
     this.editedByUser = const Value.absent(),
     this.position = const Value.absent(),
+    this.category = const Value.absent(),
   }) : mealId = Value(mealId),
        name = Value(name),
        portion = Value(portion),
@@ -826,6 +866,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
     Expression<int>? aiHealth,
     Expression<bool>? editedByUser,
     Expression<int>? position,
+    Expression<String>? category,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -837,6 +878,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
       if (aiHealth != null) 'ai_health': aiHealth,
       if (editedByUser != null) 'edited_by_user': editedByUser,
       if (position != null) 'position': position,
+      if (category != null) 'category': category,
     });
   }
 
@@ -850,6 +892,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
     Value<int?>? aiHealth,
     Value<bool>? editedByUser,
     Value<int>? position,
+    Value<String>? category,
   }) {
     return MealItemsCompanion(
       id: id ?? this.id,
@@ -861,6 +904,7 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
       aiHealth: aiHealth ?? this.aiHealth,
       editedByUser: editedByUser ?? this.editedByUser,
       position: position ?? this.position,
+      category: category ?? this.category,
     );
   }
 
@@ -894,6 +938,9 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
     return map;
   }
 
@@ -908,7 +955,8 @@ class MealItemsCompanion extends UpdateCompanion<MealItemRow> {
           ..write('health: $health, ')
           ..write('aiHealth: $aiHealth, ')
           ..write('editedByUser: $editedByUser, ')
-          ..write('position: $position')
+          ..write('position: $position, ')
+          ..write('category: $category')
           ..write(')'))
         .toString();
   }
@@ -1451,6 +1499,7 @@ typedef $$MealItemsTableCreateCompanionBuilder =
       Value<int?> aiHealth,
       Value<bool> editedByUser,
       Value<int> position,
+      Value<String> category,
     });
 typedef $$MealItemsTableUpdateCompanionBuilder =
     MealItemsCompanion Function({
@@ -1463,6 +1512,7 @@ typedef $$MealItemsTableUpdateCompanionBuilder =
       Value<int?> aiHealth,
       Value<bool> editedByUser,
       Value<int> position,
+      Value<String> category,
     });
 
 final class $$MealItemsTableReferences
@@ -1533,6 +1583,11 @@ class $$MealItemsTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
     column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1609,6 +1664,11 @@ class $$MealItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$MealsTableOrderingComposer get mealId {
     final $$MealsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -1667,6 +1727,9 @@ class $$MealItemsTableAnnotationComposer
 
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
 
   $$MealsTableAnnotationComposer get mealId {
     final $$MealsTableAnnotationComposer composer = $composerBuilder(
@@ -1729,6 +1792,7 @@ class $$MealItemsTableTableManager
                 Value<int?> aiHealth = const Value.absent(),
                 Value<bool> editedByUser = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<String> category = const Value.absent(),
               }) => MealItemsCompanion(
                 id: id,
                 mealId: mealId,
@@ -1739,6 +1803,7 @@ class $$MealItemsTableTableManager
                 aiHealth: aiHealth,
                 editedByUser: editedByUser,
                 position: position,
+                category: category,
               ),
           createCompanionCallback:
               ({
@@ -1751,6 +1816,7 @@ class $$MealItemsTableTableManager
                 Value<int?> aiHealth = const Value.absent(),
                 Value<bool> editedByUser = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<String> category = const Value.absent(),
               }) => MealItemsCompanion.insert(
                 id: id,
                 mealId: mealId,
@@ -1761,6 +1827,7 @@ class $$MealItemsTableTableManager
                 aiHealth: aiHealth,
                 editedByUser: editedByUser,
                 position: position,
+                category: category,
               ),
           withReferenceMapper: (p0) => p0
               .map(
